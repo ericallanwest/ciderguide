@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>World Cider Map</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+  <meta name="description" content="Cider producers around the world, mapped.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23ed5151' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css"
+        integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="anonymous">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -15,432 +16,452 @@
       display: flex;
       flex-direction: column;
       height: 100vh;
+      height: 100dvh;
       overflow: hidden;
       background: #111;
     }
+
+    button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+    :focus-visible { outline: 2px solid #149ece; outline-offset: 1px; }
 
     /* ── Header ── */
     #header {
       background: #1c1c1e;
       padding: 0 16px;
-      height: 46px;
+      min-height: 46px;
       display: flex;
       align-items: center;
       gap: 14px;
       flex-shrink: 0;
-      border-bottom: 1px solid #2a2a2c;
     }
-
-    #header h1 {
-      color: #fff;
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-    }
-
-    #header h1 em {
-      color: #e17b2c;
-      font-style: normal;
-    }
-
-    #stats {
-      flex: 1;
-      font-size: 12px;
-      color: #888;
-    }
-
-    #stats strong { color: #bbb; }
-
-    #attr {
-      font-size: 11px;
-      color: #555;
-      white-space: nowrap;
-    }
-
-    #attr a { color: #777; text-decoration: none; }
-    #attr a:hover { color: #aaa; }
+    #header h1 { color: #fff; font-size: 16px; font-weight: 600; white-space: nowrap; }
+    #stats { flex: 1; font-size: 12px; color: #a5a5a8; }
+    #stats strong { color: #e4e4e6; }
+    #attr { font-size: 12px; color: #a5a5a8; white-space: nowrap; }
+    #attr a { color: #d0d0d3; }
 
     /* ── Map ── */
-    #map { flex: 1; }
-
-    /* ── Legend / Filter panel ── */
-    #legend {
-      position: absolute;
-      bottom: 30px;
-      left: 10px;
-      background: rgba(255, 255, 255, 0.97);
-      border-radius: 10px;
-      padding: 11px 13px;
-      box-shadow: 0 2px 16px rgba(0,0,0,0.18);
-      z-index: 1000;
-      min-width: 185px;
-      backdrop-filter: blur(4px);
+    #stage { flex: 1; position: relative; min-height: 0; }
+    #map { position: absolute; inset: 0; background: #fff; }
+    #message {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      background: #fff; color: #222; font-size: 13px; padding: 8px 14px;
+      border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.3); z-index: 3;
     }
+    #message[hidden] { display: none; }
 
-    #legend-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 7px;
+    /* ── Panel ── */
+    #panel {
+      position: absolute; top: 10px; left: 10px; width: 200px; z-index: 2;
+      background: #fff; color: #222; border-radius: 6px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.3); font-size: 13px;
     }
-
-    #legend-title {
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.09em;
-      color: #666;
+    #panel summary {
+      padding: 9px 12px; font-weight: 600; cursor: pointer;
     }
-
-    .legend-ctrl-group { display: flex; gap: 6px; }
-
-    .legend-ctrl {
-      font-size: 11px;
-      color: #aaa;
-      cursor: pointer;
-      background: none;
-      border: none;
-      padding: 0;
-      text-decoration: underline;
-      font-family: inherit;
+    #panel-body { padding: 0 8px 10px; }
+    .row {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      padding: 4px; border-radius: 4px; text-align: left;
     }
-
-    .legend-ctrl:hover { color: #444; }
-
-    .legend-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 3px 5px;
-      border-radius: 5px;
-      cursor: pointer;
-      user-select: none;
-      transition: background 0.12s;
+    .row:hover { background: #f1f1f1; }
+    .row[aria-pressed="false"] { color: #767676; }
+    .row[aria-pressed="false"] .dot { background: transparent !important; border-color: #999; }
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      border: 1px solid #000; flex-shrink: 0;
     }
+    .row .label { flex: 1; }
+    .row .count { color: #666; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .actions { display: flex; gap: 12px; padding: 6px 4px 0; }
+    .actions button { color: #00619b; text-decoration: underline; font-size: 12px; }
+    #basemap-row { border-top: 1px solid #e3e3e3; margin: 9px 4px 0; padding-top: 9px;
+                   display: flex; align-items: center; gap: 8px; }
+    #basemap { flex: 1; font: inherit; padding: 2px 4px; }
 
-    .legend-row:hover { background: #f4f4f4; }
-
-    .legend-row.off { opacity: 0.38; }
-
-    .legend-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      box-shadow: 0 0 0 1.5px rgba(0,0,0,0.12);
+    /* ── Popup ── */
+    .maplibregl-popup-content {
+      padding: 12px 14px; border-radius: 6px; font-family: inherit; font-size: 13px;
+      color: #222; max-height: 320px; overflow-y: auto;
     }
-
-    .legend-label {
-      font-size: 13px;
-      color: #222;
-      flex: 1;
+    .maplibregl-popup-close-button { font-size: 20px; padding: 2px 8px; color: #555; }
+    .pu-pager {
+      display: flex; align-items: center; gap: 6px; margin: -2px 22px 8px 0;
+      font-size: 12px; color: #555;
     }
+    .pu-pager button { padding: 1px 8px; border: 1px solid #ccc; border-radius: 4px; color: #222; }
+    .pu-name { font-size: 16px; font-weight: 700; line-height: 1.25; padding-right: 18px; }
+    .pu-aka { color: #555; margin-top: 2px; }
+    .pu-type { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+    .pu-place { margin-top: 4px; line-height: 1.4; }
+    .pu-parent { margin-top: 6px; }
+    .pu-parent button { color: #00619b; text-decoration: underline; text-align: left; }
+    .pu-links { list-style: none; margin-top: 10px; columns: 2; }
+    .pu-links li { padding: 2px 0; break-inside: avoid; }
+    .pu-links a { color: #00619b; }
 
-    .legend-count {
-      font-size: 11px;
-      color: #bbb;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* ── Popups ── */
-    .cg-popup .leaflet-popup-content-wrapper {
-      border-radius: 10px;
-      padding: 0;
-      overflow: hidden;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.14);
-    }
-
-    .cg-popup .leaflet-popup-content {
-      margin: 0;
-      width: 260px !important;
-    }
-
-    .cg-popup .leaflet-popup-tip-container { margin-top: -1px; }
-
-    .pu-head {
-      padding: 11px 14px 9px;
-    }
-
-    .pu-badge {
-      display: inline-block;
-      font-size: 9px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #fff;
-      padding: 2px 7px;
-      border-radius: 20px;
-      margin-bottom: 5px;
-    }
-
-    .pu-name {
-      font-size: 14px;
-      font-weight: 600;
-      color: #111;
-      line-height: 1.3;
-    }
-
-    .pu-altname {
-      font-size: 11px;
-      color: #aaa;
-      margin-top: 2px;
-    }
-
-    .pu-loc {
-      padding: 5px 14px 7px;
-      font-size: 12px;
-      color: #888;
-      border-top: 1px solid #f0f0f0;
-    }
-
-    .pu-links {
-      padding: 7px 14px 10px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      border-top: 1px solid #f0f0f0;
-    }
-
-    .pu-link {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 500;
-      padding: 3px 9px;
-      border-radius: 20px;
-      text-decoration: none;
-      color: #fff;
-      opacity: 0.92;
-      transition: opacity 0.12s;
-    }
-
-    .pu-link:hover { opacity: 1; }
-
-    /* ── Cluster overrides ── */
-    .marker-cluster-small,
-    .marker-cluster-medium,
-    .marker-cluster-large {
-      background-color: rgba(225, 123, 44, 0.18);
-    }
-
-    .marker-cluster-small div,
-    .marker-cluster-medium div,
-    .marker-cluster-large div {
-      background-color: rgba(205, 105, 28, 0.72);
-      color: #fff;
-      font-weight: 600;
-      font-size: 12px;
+    @media (max-width: 600px) {
+      #header { flex-wrap: wrap; gap: 0 12px; padding: 6px 12px; }
+      #stats { order: 3; flex-basis: 100%; }
+      #attr { margin-left: auto; }
+      #panel { width: 184px; }
+      .row { padding: 7px 4px; }
     }
   </style>
 </head>
 <body>
 
-<div id="header">
-  <h1>World <em>Cider</em> Map</h1>
-  <div id="stats">
-    <strong id="stat-count">—</strong> producers across <strong id="stat-countries">—</strong> countries
-  </div>
+<header id="header">
+  <h1>World Cider Map</h1>
+  <div id="stats" aria-live="polite">Loading producers</div>
   <div id="attr">by <a href="https://github.com/ericallanwest" target="_blank" rel="noopener">Eric West</a></div>
-</div>
+</header>
 
-<div id="map"></div>
-
-<div id="legend">
-  <div id="legend-header">
-    <span id="legend-title">Producer Type</span>
-    <div class="legend-ctrl-group">
-      <button class="legend-ctrl" id="btn-all">All</button>
-      <button class="legend-ctrl" id="btn-none">None</button>
-    </div>
-  </div>
-  <div id="legend-rows"></div>
-</div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-<script>
-  const TYPE_CONFIG = {
-    'Cider':             { color: '#e17b2c' },
-    'Wine':              { color: '#8b2252' },
-    'Beer':              { color: '#c49a2a' },
-    'Point of Interest': { color: '#4a7fc4' },
-    'Mead':              { color: '#7a6010' },
-    'Fruit Wine':        { color: '#c4527a' },
-    'Spirits':           { color: '#6b5a9e' },
-  };
-
-  const LINKS = [
-    { key: 'website',     label: 'Website',     color: '#555555' },
-    { key: 'google',      label: 'Maps',        color: '#4285F4' },
-    { key: 'untappd',     label: 'Untappd',     color: '#d4830a' },
-    { key: 'instagram',   label: 'Instagram',   color: '#C13584' },
-    { key: 'facebook',    label: 'Facebook',    color: '#1877F2' },
-    { key: 'yelp',        label: 'Yelp',        color: '#d32323' },
-    { key: 'tripadvisor', label: 'TripAdvisor', color: '#00AF87' },
-    { key: 'glintcap',    label: 'CiderGuide',  color: '#e17b2c' },
-  ];
-
-  // ── Map init ──
-  const map = L.map('map', { center: [30, 5], zoom: 2, zoomControl: false });
-  L.control.zoom({ position: 'bottomright' }).addTo(map);
-
-  // CARTO put its raster basemaps behind an API key in 2026. An unkeyed tile
-  // still loads, only with "API KEY REQUIRED" stamped across it, so the key
-  // rides on every CARTO tile URL below. A static site has nowhere else to
-  // keep it, so it is visible here by necessity.
-  // Keys are issued at https://carto.com/basemaps/apikey/
-  const CARTO_BASEMAP_KEY = 'cb1_2q3w_1_850ea6cb34eadf3aad7ff1da';
-
-  const baseLayers = {
-    'Light': L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=' + CARTO_BASEMAP_KEY, {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
-      subdomains: 'abcd', maxZoom: 20,
-    }),
-    'Dark': L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=' + CARTO_BASEMAP_KEY, {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
-      subdomains: 'abcd', maxZoom: 20,
-    }),
-    'Terrain': L.tileLayer('https://stamen-tiles-{s}.a.ssl.fastly.net/terrain/{z}/{x}/{y}{r}.png', {
-      attribution: 'Map tiles by <a href="http://stamen.com">Stamen Design</a>, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      subdomains: 'abcd', maxZoom: 18,
-    }),
-  };
-  baseLayers['Light'].addTo(map);
-  L.control.layers(baseLayers, {}, { position: 'topright', collapsed: true }).addTo(map);
-
-  // ── Marker icon factory ──
-  function makeIcon(color) {
-    return L.divIcon({
-      className: '',
-      html: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="${color}" stroke="white" stroke-width="1.5"/></svg>`,
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
-      popupAnchor: [0, -9],
-    });
-  }
-
-  // ── Popup builder ──
-  function buildPopup(p) {
-    const cfg = TYPE_CONFIG[p.type] || { color: '#888' };
-    const locParts = [p.town_city, p.region, p.country].filter(Boolean);
-
-    const linkHTML = LINKS
-      .filter(l => p[l.key])
-      .map(l => `<a href="${p[l.key]}" target="_blank" rel="noopener" class="pu-link" style="background:${l.color}">${l.label}</a>`)
-      .join('');
-
-    return `
-      <div class="pu-head">
-        <div class="pu-badge" style="background:${cfg.color}">${p.type || 'Unknown'}</div>
-        <div class="pu-name">${p.name || ''}</div>
-        ${p.alternate_name ? `<div class="pu-altname">aka ${p.alternate_name}</div>` : ''}
+<div id="stage">
+  <div id="map"></div>
+  <div id="message" role="alert" hidden></div>
+  <details id="panel" open>
+    <summary>Producer type</summary>
+    <div id="panel-body">
+      <div id="types"></div>
+      <div class="actions">
+        <button type="button" id="btn-all">Show all</button>
+        <button type="button" id="btn-none">Hide all</button>
       </div>
-      ${locParts.length ? `<div class="pu-loc">${locParts.join(', ')}</div>` : ''}
-      ${linkHTML ? `<div class="pu-links">${linkHTML}</div>` : ''}
-    `;
-  }
+      <div id="basemap-row">
+        <label for="basemap">Basemap</label>
+        <select id="basemap">
+          <option value="terrain">Terrain</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </div>
+  </details>
+</div>
 
-  // ── Data & layer state ──
-  let allFeatures = [];
-  const markersByType = {};
-  const activeTypes = new Set(Object.keys(TYPE_CONFIG));
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"
+        integrity="sha256-6ZgdNFWrBbxJPxG37BYUjURFM1ci3B9I7/uKvM+Jbbk=" crossorigin="anonymous"></script>
+<script>
+  // Colours, sizes and label rules follow the original ArcGIS Online map.
+  const TYPES = {
+    'Cider':             '#ed5151',
+    'Wine':              '#f789d8',
+    'Beer':              '#a87000',
+    'Mead':              '#ffde3e',
+    'Fruit Wine':        '#ff00c5',
+    'Spirits':           '#aaaaaa',
+    'Point of Interest': '#149ece',
+  };
+  const OTHER = '#ffffff';
+  const LINKS = [
+    ['website', 'Website'], ['facebook', 'Facebook'], ['instagram', 'Instagram'],
+    ['google', 'Google'], ['yelp', 'Yelp'], ['tripadvisor', 'TripAdvisor'],
+    ['untappd', 'Untappd'], ['glintcap', 'CiderGuide'], ['shopciders', 'ShopCiders'],
+  ];
+  const LABEL_ZOOM = 5.6; // 1:6,000,000
 
-  const cluster = L.markerClusterGroup({
-    chunkedLoading: true,
-    showCoverageOnHover: false,
-    maxClusterRadius: 50,
+  // ── Basemaps ──
+  const ESRI_ITEMS = 'https://cdn.arcgis.com/sharing/rest/content/items/';
+  const TERRAIN_BASE = ESRI_ITEMS + '33064a20de0c48d2bb61efa8faca93a8/resources/';
+  const TERRAIN_REFERENCE = ESRI_ITEMS + '14fbc125ccc9488888b014db09f35f67/resources/';
+  const ESRI_TILES = 'https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer/';
+  const HILLSHADE = 'https://services.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/';
+
+  // CARTO's raster basemaps need a key, and a static site has nowhere to hide
+  // one. Keys are issued at https://carto.com/basemaps/apikey/
+  const CARTO_BASEMAP_KEY = 'cb1_2q3w_1_850ea6cb34eadf3aad7ff1da';
+  const carto = name => ({
+    type: 'raster', tileSize: 256, maxzoom: 20,
+    tiles: ['a', 'b', 'c', 'd'].map(s =>
+      `https://${s}.basemaps.cartocdn.com/${name}/{z}/{x}/{y}${devicePixelRatio > 1 ? '@2x' : ''}.png?key=${CARTO_BASEMAP_KEY}`),
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
   });
-  map.addLayer(cluster);
 
-  function applyFilters() {
-    cluster.clearLayers();
-    const toAdd = [];
-    for (const t of activeTypes) {
-      if (markersByType[t]) toAdd.push(...markersByType[t]);
-    }
-    cluster.addLayers(toAdd);
-    updateStats();
+  const basemapLayers = { terrain: [], light: ['light'], dark: ['dark'] };
+
+  function emptyStyle() {
+    return {
+      version: 8,
+      glyphs: ESRI_TILES + 'resources/fonts/{fontstack}/{range}.pbf',
+      sources: { light: carto('light_all'), dark: carto('dark_all') },
+      layers: [
+        { id: 'light', type: 'raster', source: 'light', layout: { visibility: 'none' } },
+        { id: 'dark', type: 'raster', source: 'dark', layout: { visibility: 'none' } },
+      ],
+    };
   }
 
-  function updateStats() {
-    const countries = new Set();
-    let count = 0;
-    for (const f of allFeatures) {
-      if (activeTypes.has(f.properties.type)) {
-        count++;
-        if (f.properties.country) countries.add(f.properties.country);
-      }
-    }
-    document.getElementById('stat-count').textContent = count.toLocaleString();
-    document.getElementById('stat-countries').textContent = countries.size;
+  const getJSON = url => fetch(url).then(r => {
+    if (!r.ok) throw new Error(`${r.status} from ${url}`);
+    return r.json();
+  });
+
+  // Esri's "Terrain with Labels", as the original map used it: hillshade at
+  // 50%, terrain at 74% over it, place names at 25%.
+  async function addTerrain(style) {
+    const [base, reference] = await Promise.all(
+      [TERRAIN_BASE, TERRAIN_REFERENCE].map(u => getJSON(u + 'styles/root.json')));
+
+    style.sprite = [
+      { id: 'default', url: TERRAIN_REFERENCE + 'sprites/sprite' },
+      { id: 'base', url: TERRAIN_BASE + 'sprites/sprite' },
+    ];
+    style.sources.esri = {
+      type: 'vector', tiles: [ESRI_TILES + 'tile/{z}/{y}/{x}.pbf'], maxzoom: 16,
+      attribution: 'Powered by <a href="https://www.esri.com">Esri</a> | Esri, TomTom, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors, and the GIS User Community',
+    };
+    style.sources.hillshade = {
+      type: 'raster', tiles: [HILLSHADE + 'tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 15,
+    };
+
+    const land = base.layers.map(layer => {
+      const paint = { ...layer.paint };
+      paint[layer.type + '-opacity'] = scale(paint[layer.type + '-opacity'], 0.74);
+      if (typeof paint['fill-pattern'] === 'string') paint['fill-pattern'] = 'base:' + paint['fill-pattern'];
+      return { ...layer, id: 'base/' + layer.id, paint };
+    });
+    const shade = {
+      id: 'hillshade', type: 'raster', source: 'hillshade', paint: { 'raster-opacity': 0.5 },
+    };
+    const names = reference.layers.map(layer => {
+      const paint = { ...layer.paint };
+      const keys = layer.type === 'symbol' ? ['text-opacity', 'icon-opacity'] : [layer.type + '-opacity'];
+      for (const key of keys) paint[key] = scale(paint[key], 0.25);
+      return { ...layer, id: 'reference/' + layer.id, paint };
+    });
+
+    const terrain = [shade, ...land, ...names];
+    basemapLayers.terrain = terrain.map(l => l.id);
+    style.layers.push(...terrain);
   }
 
-  // ── Legend build ──
-  function buildLegend(typeCounts) {
-    const container = document.getElementById('legend-rows');
-    const sorted = Object.keys(TYPE_CONFIG).sort((a, b) => (typeCounts[b] || 0) - (typeCounts[a] || 0));
+  function scale(value, by) {
+    if (value === undefined) return by;
+    if (typeof value === 'number') return value * by;
+    if (value && value.stops) return { ...value, stops: value.stops.map(([z, v]) => [z, v * by]) };
+    return by;
+  }
 
-    sorted.forEach(type => {
-      const cfg = TYPE_CONFIG[type];
-      const count = typeCounts[type] || 0;
-      const row = document.createElement('div');
-      row.className = 'legend-row';
+  // ── State ──
+  const active = new Set(Object.keys(TYPES));
+  const producers = new Map(); // id → feature
+  let map, popup;
+
+  const $ = id => document.getElementById(id);
+  const knownType = p => (p.type in TYPES ? p.type : null);
+  const isShown = p => !knownType(p) || active.has(p.type);
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function showMessage(text) {
+    $('message').textContent = text;
+    $('message').hidden = false;
+  }
+
+  // ── Panel ──
+  function buildPanel() {
+    const counts = {};
+    for (const { properties: p } of producers.values()) counts[p.type] = (counts[p.type] || 0) + 1;
+    for (const [type, color] of Object.entries(TYPES)) {
+      const row = el('button', 'row');
+      row.type = 'button';
       row.dataset.type = type;
-      row.innerHTML = `
-        <div class="legend-dot" style="background:${cfg.color}"></div>
-        <span class="legend-label">${type}</span>
-        <span class="legend-count">${count.toLocaleString()}</span>
-      `;
+      const dot = el('span', 'dot');
+      dot.style.background = color;
+      row.append(dot, el('span', 'label', type), el('span', 'count', (counts[type] || 0).toLocaleString()));
       row.addEventListener('click', () => {
-        if (activeTypes.has(type)) {
-          activeTypes.delete(type);
-          row.classList.add('off');
-        } else {
-          activeTypes.add(type);
-          row.classList.remove('off');
-        }
-        applyFilters();
+        active.has(type) ? active.delete(type) : active.add(type);
+        applyFilter();
       });
-      container.appendChild(row);
-    });
+      $('types').append(row);
+    }
+    $('btn-all').addEventListener('click', () => { Object.keys(TYPES).forEach(t => active.add(t)); applyFilter(); });
+    $('btn-none').addEventListener('click', () => { active.clear(); applyFilter(); });
+    $('basemap').addEventListener('change', e => setBasemap(e.target.value));
   }
 
-  document.getElementById('btn-all').addEventListener('click', () => {
-    Object.keys(TYPE_CONFIG).forEach(t => activeTypes.add(t));
-    document.querySelectorAll('.legend-row').forEach(r => r.classList.remove('off'));
-    applyFilters();
-  });
+  function applyFilter() {
+    const hidden = Object.keys(TYPES).filter(t => !active.has(t));
+    const filter = ['!', ['in', ['get', 'type'], ['literal', hidden]]];
+    map.setFilter('producers', filter);
+    map.setFilter('producer-names', filter);
+    if (popup) popup.remove();
 
-  document.getElementById('btn-none').addEventListener('click', () => {
-    activeTypes.clear();
-    document.querySelectorAll('.legend-row').forEach(r => r.classList.add('off'));
-    applyFilters();
-  });
+    for (const row of document.querySelectorAll('#types .row')) {
+      row.setAttribute('aria-pressed', active.has(row.dataset.type));
+    }
+    const shown = [...producers.values()].map(f => f.properties).filter(isShown);
+    const countries = new Set(shown.map(p => p.country).filter(Boolean));
+    $('stats').replaceChildren(
+      el('strong', '', shown.length.toLocaleString()), ' producers in ',
+      el('strong', '', countries.size), countries.size === 1 ? ' country' : ' countries');
+  }
 
-  // ── Load data ──
-  fetch('data/producers.geojson')
-    .then(r => r.json())
-    .then(geojson => {
-      allFeatures = geojson.features;
-      const typeCounts = {};
+  function setBasemap(name) {
+    for (const [key, ids] of Object.entries(basemapLayers)) {
+      for (const id of ids) map.setLayoutProperty(id, 'visibility', key === name ? 'visible' : 'none');
+    }
+    const dark = name === 'dark';
+    map.setPaintProperty('producer-names', 'text-color', dark ? '#ffffff' : '#333333');
+    map.setPaintProperty('producer-names', 'text-halo-color', dark ? '#000000' : 'rgba(255,255,255,0.8)');
+    $('basemap').value = name;
+  }
 
-      allFeatures.forEach(f => {
-        const p = f.properties;
-        const type = p.type || 'Unknown';
-        const cfg = TYPE_CONFIG[type] || { color: '#888' };
+  // ── Popup ──
+  function popupContent(features, index) {
+    const p = features[index].properties;
+    const box = el('div');
 
-        typeCounts[type] = (typeCounts[type] || 0) + 1;
-        if (!markersByType[type]) markersByType[type] = [];
+    if (features.length > 1) {
+      const pager = el('div', 'pu-pager');
+      const step = (label, text, by) => {
+        const b = el('button', '', text);
+        b.type = 'button';
+        b.setAttribute('aria-label', label);
+        b.addEventListener('click', () =>
+          popup.setDOMContent(popupContent(features, (index + by + features.length) % features.length)));
+        return b;
+      };
+      pager.append(step('Previous producer', '‹', -1), `${index + 1} of ${features.length}`,
+                   step('Next producer', '›', 1));
+      box.append(pager);
+    }
 
-        const [lng, lat] = f.geometry.coordinates;
-        const marker = L.marker([lat, lng], { icon: makeIcon(cfg.color) });
-        marker.bindPopup(() => buildPopup(p), { className: 'cg-popup', maxWidth: 280 });
-        markersByType[type].push(marker);
+    box.append(el('div', 'pu-name', p.name));
+    if (p.alternate_name) box.append(el('div', 'pu-aka', `Also: ${p.alternate_name}`));
+
+    const type = el('div', 'pu-type');
+    const dot = el('span', 'dot');
+    dot.style.background = TYPES[p.type] || OTHER;
+    type.append(dot, p.type || 'Unknown type');
+    box.append(type);
+
+    const place = el('div', 'pu-place');
+    place.append([p.town_city, p.region].filter(Boolean).join(', '), el('br'), p.country || '');
+    box.append(place);
+
+    const parent = producers.get(p.parent_id);
+    if (parent) {
+      const line = el('div', 'pu-parent', 'Part of ');
+      const go = el('button', '', parent.properties.name);
+      go.type = 'button';
+      go.addEventListener('click', () => {
+        const type = knownType(parent.properties);
+        if (type && !active.has(type)) { active.add(type); applyFilter(); }
+        map.flyTo({ center: parent.geometry.coordinates, zoom: Math.max(map.getZoom(), 9) });
+        openPopup([parent]);
       });
+      line.append(go);
+      box.append(line);
+    }
 
-      buildLegend(typeCounts);
-      applyFilters();
+    const links = el('ul', 'pu-links');
+    for (const [key, label] of LINKS) {
+      if (!/^https?:\/\//i.test(p[key] || '')) continue;
+      const a = el('a', '', label);
+      a.href = p[key];
+      a.target = '_blank';
+      a.rel = 'noopener nofollow';
+      const li = el('li');
+      li.append(a);
+      links.append(li);
+    }
+    if (links.children.length) box.append(links);
+    return box;
+  }
+
+  function openPopup(features, lngLat) {
+    if (popup) popup.remove();
+    popup = new maplibregl.Popup({ maxWidth: '290px', offset: 8 })
+      .setLngLat(lngLat || features[0].geometry.coordinates);
+    popup.setDOMContent(popupContent(features, 0)).addTo(map);
+  }
+
+  function onMapClick(e) {
+    const reach = matchMedia('(pointer: coarse)').matches ? 12 : 4;
+    const { x, y } = e.point;
+    const hits = map.queryRenderedFeatures([[x - reach, y - reach], [x + reach, y + reach]], { layers: ['producers'] });
+    // On a zoomed-out map the world repeats, so measure from the copy clicked.
+    const near = lng => lng + 360 * Math.round((e.lngLat.lng - lng) / 360);
+    const found = [...new Set(hits.map(h => h.properties.id))].map(id => {
+      const feature = producers.get(id);
+      const [lng, lat] = feature.geometry.coordinates;
+      const at = map.project([near(lng), lat]);
+      return { feature, lngLat: [near(lng), lat], distance: Math.hypot(at.x - x, at.y - y) };
+    }).sort((a, b) => a.distance - b.distance);
+    if (found.length) openPopup(found.map(f => f.feature), found[0].lngLat);
+  }
+
+  // ── Start ──
+  async function start() {
+    const style = emptyStyle();
+    let first = 'terrain';
+    const [data] = await Promise.all([
+      getJSON('data/producers.geojson'),
+      addTerrain(style).catch(err => {
+        console.warn('Terrain basemap unavailable, using Light.', err);
+        first = 'light';
+        document.querySelector('#basemap option[value="terrain"]').remove();
+      }),
+    ]);
+    for (const f of data.features) producers.set(f.properties.id, f);
+
+    style.sources.producers = { type: 'geojson', data };
+    style.layers.push({
+      id: 'producers', type: 'circle', source: 'producers',
+      paint: {
+        // 6 pt across with a 0.75 pt outline
+        'circle-radius': 4,
+        'circle-color': ['match', ['get', 'type'], ...Object.entries(TYPES).flat(), OTHER],
+        'circle-stroke-width': 1,
+        'circle-stroke-color': '#000000',
+      },
+    }, {
+      id: 'producer-names', type: 'symbol', source: 'producers', minzoom: LABEL_ZOOM,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Arial Bold'],
+        'text-size': 12, // 9 pt
+        'text-anchor': 'top',
+        'text-offset': [0, 0.5],
+        'text-max-width': 100, // one line
+      },
+      paint: { 'text-color': '#333333', 'text-halo-color': 'rgba(255,255,255,0.8)', 'text-halo-width': 1 },
     });
+
+    const narrow = matchMedia('(max-width: 600px)').matches;
+    map = new maplibregl.Map({
+      container: 'map', style, hash: true,
+      bounds: [[-130, -48], [178, 66]], 
+      fitBoundsOptions: { padding: { top: 10, right: 10, bottom: 10, left: narrow ? 10 : 215 } },
+      maxZoom: 18, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+      attributionControl: { compact: true },
+    });
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    if (!narrow) map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    map.on('click', onMapClick);
+    map.on('mouseenter', 'producers', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'producers', () => { map.getCanvas().style.cursor = ''; });
+
+    await new Promise(resolve => map.once('style.load', resolve));
+    buildPanel();
+    setBasemap(first);
+    applyFilter();
+  }
+
+  if (matchMedia('(max-width: 600px)').matches) $('panel').open = false;
+  start().catch(err => {
+    console.error(err);
+    $('stats').textContent = '';
+    showMessage('The map could not load. Check your connection and reload the page.');
+  });
 </script>
 </body>
 </html>
