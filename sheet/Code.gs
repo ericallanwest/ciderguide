@@ -13,13 +13,13 @@ const REVIEW = 'Review';
 const REVIEW_LOG = 'Review_Log';
 
 // Columns a finding may change. Anything else is refused.
-const EDITABLE = ['Status', 'Website', 'Google_Place_ID', 'Google', 'Town_City',
+const EDITABLE = ['Status', 'Website', 'Facebook', 'Instagram', 'Google_Place_ID', 'Google', 'Town_City',
   'Region', 'Country', 'Name', 'Alternate_Name', 'Latitude', 'Longitude'];
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Cider Map')
-    .addItem('Apply approved changes', 'applyApproved')
-    .addItem('Remove findings already rejected', 'removeRejected')
+    .addItem('1. Prepare Review tab', 'prepareReview')
+    .addItem('2. Apply approved changes', 'applyApproved')
     .addToUi();
 }
 
@@ -93,6 +93,11 @@ function applyOne_(staging, s, ids, get) {
       return `${field} was edited since the check ran`;
     }
     cell.setValue(get('Proposed'));
+    // A new place ID comes with its own Google Maps link.
+    const link = String(get('Evidence'));
+    if (field === 'Google_Place_ID' && /^https:\/\/maps\.google\.com\/\?cid=\d+$/.test(link)) {
+      staging.getRange(at, s.Google).setValue(link);
+    }
   }
   const note = String(get('Note_To_Add')).trim();
   if (note) {
@@ -105,18 +110,37 @@ function applyOne_(staging, s, ids, get) {
   return '';
 }
 
-/** Drop newly loaded findings that were rejected in an earlier round. */
-function removeRejected() {
+/**
+ * Run after importing a review CSV into the Review tab: adds the Decision
+ * dropdown and drops findings that were rejected in an earlier round.
+ */
+function prepareReview() {
   const book = SpreadsheetApp.getActive();
   const review = book.getSheetByName(REVIEW), log = book.getSheetByName(REVIEW_LOG);
-  if (!review || review.getLastRow() < 2 || !log || log.getLastRow() < 2) return say_('Nothing to remove.');
-  const known = new Set(log.getRange(2, 1, log.getLastRow() - 1, 5).getValues()
-    .filter(v => v[3] === 'reject').map(v => String(v[2])));
-  const col = columns_(review).Fingerprint;
-  const drop = review.getRange(2, col, review.getLastRow() - 1, 1).getValues()
-    .map((v, i) => known.has(String(v[0])) ? i + 2 : 0).filter(Boolean);
-  deleteRows_(review, drop);
-  say_(`${drop.length} removed.`);
+  if (!review || review.getLastRow() < 2) return say_('Import a review CSV into a tab named Review first.');
+  const r = columns_(review);
+  if (!r.Fingerprint || !r.Decision) return say_('This tab does not look like a review CSV.');
+
+  let dropped = 0;
+  if (log && log.getLastRow() > 1) {
+    const known = new Set(log.getRange(2, 1, log.getLastRow() - 1, 5).getValues()
+      .filter(v => v[3] === 'reject').map(v => String(v[2])));
+    const drop = review.getRange(2, r.Fingerprint, review.getLastRow() - 1, 1).getValues()
+      .map((v, i) => known.has(String(v[0])) ? i + 2 : 0).filter(Boolean);
+    deleteRows_(review, drop);
+    dropped = drop.length;
+  }
+
+  const left = review.getLastRow() - 1;
+  review.setFrozenRows(1);
+  if (left > 0) {
+    review.getRange(2, r.Decision, left, 1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(['accept', 'reject'], true).build());
+    review.getRange(2, r.Finding, left, 1).setWrap(true);
+  }
+  review.setColumnWidth(r.Finding, 380);
+  review.hideColumns(r.Fingerprint);
+  say_(`${left} findings to review. ${dropped} already rejected and removed.`);
 }
 
 function columns_(sheet) {

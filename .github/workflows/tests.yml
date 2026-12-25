@@ -17,3 +17,4 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m unittest -v
+      - run: node --test tests/code_gs.test.js
