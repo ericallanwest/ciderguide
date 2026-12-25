@@ -12,6 +12,8 @@ An interactive web map of cider producers worldwide, rebuilt as a portfolio proj
 | `data/producers.csv` | Every record, all statuses |
 | `data/producers.geojson` | Active producers only, used by the map |
 | `pipeline/cut.py` | Cuts both files from the Google Sheet and checks them |
+| `pipeline/places_check.py` | Compares producers with Google Places |
+| `pipeline/site_check.py` | Checks that each website still exists |
 | `process_data.py` | Marimo notebook for exploring the released data |
 | `sheet/Code.gs` | Apps Script that runs inside the Google Sheet |
 
@@ -53,6 +55,31 @@ To open the notebook:
 pip install marimo pandas altair
 marimo edit process_data.py
 ```
+
+## Checking the data
+
+Both checks run locally, only list what may have changed, and never edit the Sheet themselves. They need Python 3.10+ and nothing else.
+
+```bash
+python -m pipeline.places_check            # show the plan and cost
+python -m pipeline.places_check --run      # compare with Google Places
+python -m pipeline.site_check              # check every website
+python -m pipeline.places_check --websites --run   # Google's link for dead or missing sites
+```
+
+- **Places** looks for closed, moved or renamed businesses and points over 250 m from Google's. It needs `GOOGLE_PLACES_API_KEY` in a `.env` file. Only fields within Google's free monthly allowance are requested, and hard caps stop it before each limit. Hours, ratings and reviews cost more and are left out.
+- **Websites** must fail twice, 20 hours or more apart, before being reported as down. Sites that refuse automated visits are counted but never reported.
+
+### Reviewing the findings
+
+Each check writes a `work/review_*.csv`. That folder is gitignored because it holds Google text, which may be kept for 30 days at most.
+
+1. In the Sheet, import the CSV into a tab named `Review` (File > Import, insert as a new sheet, or append to the existing tab).
+2. **Cider Map > 1. Prepare Review tab** adds the dropdown and drops anything rejected before.
+3. Choose `accept` or `reject`. `Proposed` can be edited first.
+4. **Cider Map > 2. Apply approved changes** writes accepted rows to `Staging` and clears them from the tab. A row is skipped if its cell was edited after the check ran.
+
+The next data release picks the changes up. To install the menu, paste `sheet/Code.gs` into Extensions > Apps Script and reload the Sheet.
 
 ## Tech stack
 
