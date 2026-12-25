@@ -56,9 +56,8 @@ marimo edit process_data.py
 
 ## Tech stack
 
-- **[Leaflet.js](https://leafletjs.com/)** — interactive map
-- **[Leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster)** — marker clustering for 3k+ points
-- **[CartoDB basemaps](https://carto.com/basemaps/)** — clean cartographic base
+- **[MapLibre GL JS](https://maplibre.org/)** — interactive map, every producer drawn as its own point
+- **Esri Terrain with Labels** — default basemap, as on the original ArcGIS Online map; [CARTO](https://carto.com/basemaps/) light and dark as options
 - **[Marimo](https://marimo.io/)** — reactive Python notebook for exploring the data
 - **[Altair](https://altair-viz.github.io/)** — declarative charts in the notebook
 - **GitHub Actions and Pages** — scheduled data releases and static hosting
