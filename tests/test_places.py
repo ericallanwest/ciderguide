@@ -89,8 +89,18 @@ class Judging(unittest.TestCase):
         wrong = place(displayName={"text": "Kelly Orchards"})
         self.assertEqual(self.checks(r, result(candidate=wrong, obsolete=True))["Place ID"]["Field"], "")
         self.assertEqual(self.checks(row(), result(candidate=wrong)), {})
+        dupe = pc.judge(row(), result(candidate=place()), None, {"NEW": row(ID="9", Name="Twin")})[0]
+        self.assertIn("Twin (ID 9) already has this place", dupe["Finding"])
         away = place(location={"latitude": 40, "longitude": -1.25})
         self.assertEqual(self.checks(row(), result(candidate=away)), {})
+
+    def test_website(self):
+        fields = lambda r, url: [(f["Field"], f["Proposed"]) for f in pc.judge_website(r, url)]
+        self.assertEqual(fields(row(), "https://a.com/"), [("Website", "https://a.com/")])
+        self.assertEqual(fields(row(Website="https://a.com"), "https://a.com/"), [])
+        self.assertEqual(fields(row(), None), [])
+        self.assertEqual(fields(row(), "https://www.facebook.com/x"), [("Facebook", "https://www.facebook.com/x")])
+        self.assertEqual(fields(row(Facebook="https://facebook.com/x"), "https://facebook.com/y"), [])
 
     def test_fingerprint_is_stable_and_specific(self):
         a = self.checks(row(), result(place(movedPlaceId="B")))["Moved"]["Fingerprint"]

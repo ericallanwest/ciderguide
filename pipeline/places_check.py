@@ -174,9 +174,10 @@ def look_up(api, row):
     return out
 
 
-def judge(row, result, before=None):
+def judge(row, result, before=None, owners=None):
     """Turn one lookup into findings. `before` is what Google said last time
-    (Places_* columns), so that long-standing differences can be told apart."""
+    (Places_* columns), so that long-standing differences can be told apart.
+    `owners` maps each saved place ID to the producer that has it."""
     before = before or {}
     today = review.stamp()
     place, found = result["place"], []
@@ -193,6 +194,9 @@ def judge(row, result, before=None):
             state = new.get("businessStatus", "")
             if state.startswith("CLOSED"):
                 text += f". Google lists it as {state.replace('_', ' ').lower()}"
+            owner = (owners or {}).get(new["id"])
+            if owner and owner["ID"] != row["ID"]:
+                text += f". Possible duplicate: {owner['Name']} (ID {owner['ID']}) already has this place"
             found.append(finding(row, "Place ID", text, field="Google_Place_ID",
                                  proposed=new["id"], evidence=maps_link(new)))
         elif result["obsolete"]:
@@ -238,6 +242,21 @@ def judge(row, result, before=None):
             row, "Location", text,
             key=f"{spot['latitude']:.3f},{spot['longitude']:.3f}", evidence=link))
     return found
+
+
+def judge_website(row, url):
+    """Google often gives a social page as the website. That belongs in its own
+    column, and only when the column is empty."""
+    if not url or url.rstrip("/") == row["Website"].rstrip("/"):
+        return []
+    for field, host in (("Facebook", "facebook.com"), ("Instagram", "instagram.com")):
+        if host in url.lower():
+            if row[field]:
+                return []
+            return [finding(row, "Website", f"Google lists this {field} page as the website",
+                            field=field, proposed=url.split("?")[0] if field == "Instagram" else url, evidence=url)]
+    text = "Our link is dead. Google lists this one" if row["Website"] else "No website saved. Google lists this one"
+    return [finding(row, "Website", text, field="Website", proposed=url, evidence=url)]
 
 
 def in_parallel(rows, work, label):
@@ -295,9 +314,7 @@ def main(argv=None):
         api = Places(review.env("GOOGLE_PLACES_API_KEY"), usage)
         found = []
         for row, url in in_parallel(rows, lambda r: api.website(r["Google_Place_ID"]), "looked up"):
-            if url and url.rstrip("/") != row["Website"].rstrip("/"):
-                text = "Our link is dead. Google lists this one" if row["Website"] else "No website saved. Google lists this one"
-                found.append(finding(row, "Website", text, field="Website", proposed=url, evidence=url))
+            found += judge_website(row, url)
         print(f"{len(found):,} findings: {review.write_review('websites', found)}")
         return
 
@@ -330,7 +347,9 @@ def main(argv=None):
         results[row["ID"]] = result
 
     before = {r["ID"]: r for r in review.producers(args.baseline)} if args.baseline else {}
-    found = [f for r in rows if r["ID"] in results for f in judge(r, results[r["ID"]], before.get(r["ID"]))]
+    owners = {r["Google_Place_ID"]: r for r in review.producers() if r["Google_Place_ID"]}
+    found = [f for r in rows if r["ID"] in results
+             for f in judge(r, results[r["ID"]], before.get(r["ID"]), owners)]
     print(f"Checked {sum(r['ID'] in results for r in rows):,} of {len(rows):,}. "
           f"Calls this month: {usage.used('pro'):,} Pro, {usage.used('search'):,} search.")
     for check, n in Counter(f["Check"] for f in found).most_common():

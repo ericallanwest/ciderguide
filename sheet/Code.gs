@@ -13,7 +13,7 @@ const REVIEW = 'Review';
 const REVIEW_LOG = 'Review_Log';
 
 // Columns a finding may change. Anything else is refused.
-const EDITABLE = ['Status', 'Website', 'Google_Place_ID', 'Google', 'Town_City',
+const EDITABLE = ['Status', 'Website', 'Facebook', 'Instagram', 'Google_Place_ID', 'Google', 'Town_City',
   'Region', 'Country', 'Name', 'Alternate_Name', 'Latitude', 'Longitude'];
 
 function onOpen() {
