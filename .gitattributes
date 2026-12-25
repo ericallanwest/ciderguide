@@ -1,0 +1,2 @@
+# Keep released files byte for byte, whatever the local line-ending setting.
+data/* -text
