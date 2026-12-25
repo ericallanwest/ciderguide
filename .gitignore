@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+.env
+# Working files from the local checks. They hold Google Places text, which may
+# not be kept or republished.
+work/

@@ -1,0 +1,72 @@
+name: Release data
+
+# Cuts the CSV and GeoJSON from the Google Sheet. If anything changed, commits
+# them, publishes a dated GitHub release and redeploys the map.
+
+on:
+  schedule:
+    - cron: "17 9 * * 1" # Mondays, 09:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate and show the release notes, publish nothing
+        type: boolean
+        default: false
+      force:
+        description: Release even if nothing changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      released: ${{ steps.publish.outputs.released }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m unittest -q
+      - id: cut
+        name: Cut from the Sheet
+        run: |
+          python -m pipeline.cut --summary "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+      - id: publish
+        name: Commit and release
+        if: >-
+          github.ref == 'refs/heads/main' && !inputs.dry_run &&
+          (steps.cut.outputs.changed == 'true' || inputs.force)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(date -u +%Y.%m.%d); tag=$base; n=2
+          while gh release view "$tag" >/dev/null 2>&1; do tag="$base.$n"; n=$((n+1)); done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/producers.csv data/producers.geojson
+          git diff --cached --quiet || git commit -m "Data release $tag"
+          git push origin HEAD:main
+          gh release create "$tag" data/producers.csv data/producers.geojson \
+            --target "$(git rev-parse HEAD)" --title "World Cider Map $tag" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+          echo "released=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: cut
+    if: needs.cut.outputs.released == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
