@@ -96,8 +96,6 @@
     .pu-place { margin-top: 4px; line-height: 1.4; }
     .pu-parent { margin-top: 6px; }
     .pu-parent button { color: #00619b; text-decoration: underline; text-align: left; }
-    .pu-awards { margin-top: 10px; }
-    .pu-awards a { color: #00619b; font-weight: 600; }
     .pu-links { list-style: none; margin-top: 10px; columns: 2; }
     .pu-links li { padding: 2px 0; break-inside: avoid; }
     .pu-links a { color: #00619b; }
@@ -373,21 +371,16 @@
       box.append(line);
     }
 
-    const awards = competitions?.producers[p.id]?.[0];
-    if (awards) {
-      const line = el('div', 'pu-awards');
-      line.append(outLink(competitions.page.replace('{id}', p.id),
-        `Competition results (${awards.toLocaleString()} award${awards === 1 ? '' : 's'})`));
-      box.append(line);
-    }
-
     const links = el('ul', 'pu-links');
-    for (const [key, label] of LINKS) {
-      if (!/^https?:\/\//i.test(p[key] || '')) continue;
+    const addLink = (...args) => {
       const li = el('li');
-      li.append(outLink(p[key], label, 'noopener nofollow'));
+      li.append(outLink(...args));
       links.append(li);
+    };
+    for (const [key, label] of LINKS) {
+      if (/^https?:\/\//i.test(p[key] || '')) addLink(p[key], label, 'noopener nofollow');
     }
+    if (competitions?.producers[p.id]) addLink(competitions.page.replace('{id}', p.id), 'Competitions');
     if (links.children.length) box.append(links);
     return box;
   }
