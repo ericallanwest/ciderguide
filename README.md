@@ -14,6 +14,7 @@ An interactive web map of cider producers worldwide, rebuilt as a portfolio proj
 | `pipeline/cut.py` | Cuts both files from the Google Sheet and checks them |
 | `pipeline/places_check.py` | Compares producers with Google Places |
 | `pipeline/site_check.py` | Checks that each website still exists |
+| `pipeline/shopciders_check.py` | Checks ShopCiders links and finds producers the map lacks |
 | `process_data.py` | Marimo notebook for exploring the released data |
 | `sheet/Code.gs` | Apps Script that runs inside the Google Sheet |
 | `LICENSE-DATA.txt` | License for the data |
@@ -77,17 +78,19 @@ marimo edit process_data.py
 
 ## Checking the data
 
-Both checks run locally, only list what may have changed, and never edit the Sheet themselves. They need Python 3.10+ and nothing else.
+The checks run locally, only list what may have changed, and never edit the Sheet themselves. They need Python 3.10+ and nothing else.
 
 ```bash
 python -m pipeline.places_check            # show the plan and cost
 python -m pipeline.places_check --run      # compare with Google Places
 python -m pipeline.site_check              # check every website
 python -m pipeline.places_check --websites --run   # Google's link for dead or missing sites
+python -m pipeline.shopciders_check        # ShopCiders links and listings
 ```
 
 - **Places** looks for closed, moved or renamed businesses and points over 250 m from Google's. It needs `GOOGLE_PLACES_API_KEY` in a `.env` file. Only fields within Google's free monthly allowance are requested, and hard caps stop it before each limit. Hours, ratings and reviews cost more and are left out.
 - **Websites** must fail twice, 20 hours or more apart, before being reported as down. Sites that refuse automated visits are counted but never reported.
+- **ShopCiders** links are reported when the page is gone, belongs to another producer, or is missing here. Its producers with no match go to `work/shopciders_new_*.csv`, to add to the Sheet by hand.
 
 ### Reviewing the findings
 
