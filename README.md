@@ -89,7 +89,7 @@ python -m pipeline.shopciders_check        # ShopCiders links and listings
 ```
 
 - **Places** looks for closed, moved or renamed businesses and points over 250 m from Google's. It needs `GOOGLE_PLACES_API_KEY` in a `.env` file. Only fields within Google's free monthly allowance are requested, and hard caps stop it before each limit. Hours, ratings and reviews cost more and are left out.
-- **Websites** must fail twice, 20 hours or more apart, before being reported as down. Sites that refuse automated visits are counted but never reported.
+- **Websites** must fail twice, 20 hours or more apart, before being reported as down. Sites that refuse automated visits, or may be doing so (errors 502, 503 and 520), are counted but never reported.
 - **ShopCiders** links are reported when the page is gone, belongs to another producer, or is missing here. Its producers with no match go to `work/shopciders_new_*.csv`, to add to the Sheet by hand.
 
 ### Reviewing the findings

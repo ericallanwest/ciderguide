@@ -1,4 +1,5 @@
 import gzip
+import http.client
 import socket
 import ssl
 import threading
@@ -18,6 +19,7 @@ PAGES = {
     "/parked": (200, "<h1>The domain example.com is for sale</h1>"),
     "/wall": (200, "<title>Just a moment...</title>"),
     "/404": (404, "nope"), "/410": (410, "nope"), "/403": (403, "no"), "/429": (429, "slow"), "/500": (500, "oops"),
+    "/502": (502, "x"), "/503": (503, "x"), "/520": (520, "x"), "/522": (522, "x"),
     "/gzip": (200, f"cidre {LONG}"),
     "/icon": (200, f'<link rel="apple-touch-icon" href="cider.png"><p>phenomenal women {LONG}</p>'),
     "/accent": (200, f"<p>Cid\u00e9rka {LONG}</p>"),
@@ -67,7 +69,8 @@ class Classify(unittest.TestCase):
         for path, want in {
             "/ok": sc.OK, "/named": sc.OK, "/thin": sc.OK, "/gzip": sc.OK, "/unrelated": sc.UNRELATED,
             "/parked": sc.PARKED, "/wall": sc.UNVERIFIED, "/403": sc.UNVERIFIED, "/429": sc.UNVERIFIED,
-            "/404": sc.GONE, "/410": sc.GONE, "/500": sc.SERVER, "/drop": sc.UNVERIFIED,
+            "/404": sc.GONE, "/410": sc.GONE, "/500": sc.SERVER, "/522": sc.SERVER,
+            "/502": sc.UNVERIFIED, "/503": sc.UNVERIFIED, "/520": sc.UNVERIFIED, "/drop": sc.UNVERIFIED,
             "/icon": sc.UNRELATED, "/accent": sc.OK,
         }.items():
             with self.subTest(path):
@@ -91,6 +94,7 @@ class Classify(unittest.TestCase):
         self.assertEqual(self.failing(sc.urllib.error.URLError(cert)), sc.UNVERIFIED)
         self.assertEqual(self.failing(ConnectionRefusedError()), sc.SILENT)
         self.assertEqual(self.failing(ConnectionResetError()), sc.UNVERIFIED)
+        self.assertEqual(self.failing(http.client.IncompleteRead(b"")), sc.UNVERIFIED)
 
     def test_redirects(self):
         def to(final, page="cider " + LONG):
