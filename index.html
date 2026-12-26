@@ -96,6 +96,8 @@
     .pu-place { margin-top: 4px; line-height: 1.4; }
     .pu-parent { margin-top: 6px; }
     .pu-parent button { color: #00619b; text-decoration: underline; text-align: left; }
+    .pu-awards { margin-top: 10px; }
+    .pu-awards a { color: #00619b; font-weight: 600; }
     .pu-links { list-style: none; margin-top: 10px; columns: 2; }
     .pu-links li { padding: 2px 0; break-inside: avoid; }
     .pu-links a { color: #00619b; }
@@ -157,8 +159,10 @@
   const LINKS = [
     ['website', 'Website'], ['facebook', 'Facebook'], ['instagram', 'Instagram'],
     ['google', 'Google'], ['yelp', 'Yelp'], ['tripadvisor', 'TripAdvisor'],
-    ['untappd', 'Untappd'], ['glintcap', 'CiderGuide'], ['shopciders', 'ShopCiders'],
+    ['untappd', 'Untappd'], ['shopciders', 'ShopCiders'],
   ];
+  // Competition results by producer ID, published by the cider-competitions repo.
+  const COMPETITIONS = 'https://ericallanwest.github.io/cider-competitions/data/producers_by_id.json';
   const LABEL_ZOOM = 5.6; // 1:6,000,000
 
   // ── Basemaps ──
@@ -246,7 +250,7 @@
   // ── State ──
   const active = new Set(Object.keys(TYPES));
   const producers = new Map(); // id → feature
-  let map, popup;
+  let map, popup, competitions;
 
   const $ = id => document.getElementById(id);
   const knownType = p => (p.type in TYPES ? p.type : null);
@@ -314,6 +318,14 @@
   }
 
   // ── Popup ──
+  function outLink(href, label, rel = 'noopener') {
+    const a = el('a', '', label);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = rel;
+    return a;
+  }
+
   function popupContent(features, index) {
     const p = features[index].properties;
     const box = el('div');
@@ -361,15 +373,19 @@
       box.append(line);
     }
 
+    const awards = competitions?.producers[p.id]?.[0];
+    if (awards) {
+      const line = el('div', 'pu-awards');
+      line.append(outLink(competitions.page.replace('{id}', p.id),
+        `Competition results (${awards.toLocaleString()} award${awards === 1 ? '' : 's'})`));
+      box.append(line);
+    }
+
     const links = el('ul', 'pu-links');
     for (const [key, label] of LINKS) {
       if (!/^https?:\/\//i.test(p[key] || '')) continue;
-      const a = el('a', '', label);
-      a.href = p[key];
-      a.target = '_blank';
-      a.rel = 'noopener nofollow';
       const li = el('li');
-      li.append(a);
+      li.append(outLink(p[key], label, 'noopener nofollow'));
       links.append(li);
     }
     if (links.children.length) box.append(links);
@@ -400,6 +416,9 @@
 
   // ── Start ──
   async function start() {
+    // Optional: without it the map works and popups just omit the results link.
+    getJSON(COMPETITIONS).then(d => { competitions = d; })
+      .catch(err => console.warn('Competition results unavailable.', err));
     const style = emptyStyle();
     let first = 'terrain';
     const [data] = await Promise.all([

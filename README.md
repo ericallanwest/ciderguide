@@ -29,7 +29,8 @@ Columns that need explaining:
 | Column | Meaning |
 |---|---|
 | `Status` | `Active`, `Inactive`, `Legacy` or `Duplicate` |
-| `Affiliation` | `ID` of the parent producer |
+| `ID` | Permanent. Never deleted or given to another producer, because other sites link by it |
+| `Affiliation` | `ID` of the parent producer. For a `Duplicate`, the `ID` of the record kept |
 | `Notes_Updated` | When `Notes` last changed. Blank means before 2024-08-27, exact date unknown |
 | `Coord_Source` | `google` where the point still uses Google's position, pending review |
 
@@ -41,11 +42,20 @@ The data (`data/producers.csv`, `data/producers.geojson` and the same files in e
 
 Coordinates marked `google` in `Coord_Source` come from Google and are not covered by this license. Neither are the basemaps.
 
+### Competition results
+
+Popups link to a producer's medals on [Cider Competitions](https://ericallanwest.github.io/cider-competitions/), a separate repo. This repo owns who a producer is; that one owns their results. They share only the `ID`:
+
+- cider-competitions reads `producers.csv` from a dated release here.
+- The map reads its [`producers_by_id.json`](https://ericallanwest.github.io/cider-competitions/data/producers_by_id.json) to see who has results, and links to `cider-competitions/producer/<ID>/`.
+
+The `GLINTCAP` column holds old ciderguide.com addresses, which no longer work. The map ignores it.
+
 ## How a release happens
 
 1. Edits are made in the Google Sheet's `Staging` tab. Its `Release` tab exposes the public columns by formula and is the only tab published to the web.
 2. Every Monday, or on demand from the Actions tab, the **Release data** workflow runs `pipeline/cut.py`.
-3. The cut stops without publishing if it finds missing columns, duplicate IDs, Sheet errors, bad coordinates, unknown parent IDs, anything resembling an API key, or a drop of more than 5% in rows.
+3. The cut stops without publishing if it finds missing columns, duplicate, deleted or reused IDs, Sheet errors, bad coordinates, unknown parent IDs, anything resembling an API key, or a drop of more than 5% in rows.
 4. If the data changed, the workflow commits both files, publishes a dated release listing what changed, and redeploys the map.
 
 GitHub pauses scheduled workflows after 60 days without repository activity. Re-enable it from the Actions tab if that happens.

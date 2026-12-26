@@ -24,6 +24,7 @@ from pathlib import Path
 from pipeline.common import (
     COLUMNS, LINK_FIELDS, RELEASE_URL, STATUSES, clean_str, clean_url, to_float,
 )
+from pipeline.names import best_match
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 MAX_DROP = 0.05
@@ -72,6 +73,13 @@ def validate(header, rows, previous=None):
         elif n > 1:
             errors.append(f"ID {i} appears {n} times")
 
+    was = {r["ID"]: r for r in previous or []}
+    status = {r["ID"]: r["Status"] for r in rows}
+    for i in was:
+        if i not in ids:
+            errors.append(f"ID {i} {was[i]['Name']} is gone. IDs are permanent: "
+                          "keep the row and set Status to Inactive or Duplicate")
+
     for r in rows:
         who = f"{r['ID']} {r['Name']}"
         if not r["Name"]:
@@ -87,7 +95,17 @@ def validate(header, rows, previous=None):
             if GARBLED.search(value):
                 warnings.append(f"{who}: garbled accents in {col}")
 
+        # IDs are permanent addresses: cider-competitions has a page for each one.
+        old = was.get(r["ID"])
+        if old and _is_someone_else(old, r):
+            errors.append(f"{who}: this ID belonged to {old['Name']}. Give a new producer a new ID. "
+                          f"If it was renamed and moved, put the old name in Alternate_Name")
+
         parent = r["Affiliation"]
+        if r["Status"] == "Duplicate" and not parent:
+            warnings.append(f"{who}: Duplicate without the ID of the record kept, in Affiliation")
+        elif r["Status"] == "Duplicate" and status.get(parent) == "Duplicate":
+            errors.append(f"{who}: duplicates {parent}, which is itself a Duplicate")
         if parent and parent not in ids:
             errors.append(f"{who}: Affiliation {parent} is not a known ID")
         elif parent and parent == r["ID"]:
@@ -110,6 +128,12 @@ def validate(header, rows, previous=None):
             if now < before * (1 - MAX_DROP):
                 errors.append(f"{label} fell from {before:,} to {now:,}, over {MAX_DROP:.0%}")
     return errors, warnings
+
+
+def _is_someone_else(old, new):
+    """Whether an ID now describes a different business: other name, other place."""
+    return (old["Town_City"] != new["Town_City"]
+            and best_match(new, old["Name"]) < 0.5 and best_match(old, new["Name"]) < 0.5)
 
 
 def _active(rows):
