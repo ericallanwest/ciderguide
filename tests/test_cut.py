@@ -93,6 +93,8 @@ class Validation(unittest.TestCase):
         errors, warnings = cut.validate(COLUMNS, [row(Notes="Men\u00c3\u00a9ndez")])
         self.assertEqual(errors, [])
         self.assertIn("garbled", warnings[0])
+        self.assertTrue(cut.validate(COLUMNS, [row(Notes="Empord\u00c3 region")])[1])
+        self.assertEqual(cut.validate(COLUMNS, [row(Notes="S\u00c3O JO\u00c3O, Empord\u00e0")])[1], [])
 
 
 class Output(unittest.TestCase):

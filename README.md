@@ -16,6 +16,7 @@ An interactive web map of cider producers worldwide, rebuilt as a portfolio proj
 | `pipeline/site_check.py` | Checks that each website still exists |
 | `process_data.py` | Marimo notebook for exploring the released data |
 | `sheet/Code.gs` | Apps Script that runs inside the Google Sheet |
+| `LICENSE-DATA.txt` | License for the data |
 
 ## Data
 
@@ -31,6 +32,14 @@ Columns that need explaining:
 | `Affiliation` | `ID` of the parent producer |
 | `Notes_Updated` | When `Notes` last changed. Blank means before 2024-08-27, exact date unknown |
 | `Coord_Source` | `google` where the point still uses Google's position, pending review |
+
+### License
+
+The data (`data/producers.csv`, `data/producers.geojson` and the same files in each release) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). You may share and adapt it, commercially too, as long as you give credit, link the license and say if you made changes. Suggested credit:
+
+> World Cider Map by Eric West, https://github.com/ericallanwest/ciderguide, CC BY 4.0
+
+Coordinates marked `google` in `Coord_Source` come from Google and are not covered by this license. Neither are the basemaps.
 
 ## How a release happens
 
@@ -79,7 +88,7 @@ Each check writes a `work/review_*.csv`. That folder is gitignored because it ho
 3. Choose `accept` or `reject`. `Proposed` can be edited first.
 4. **Cider Map > 2. Apply approved changes** writes accepted rows to `Staging` and clears them from the tab. A row is skipped if its cell was edited after the check ran.
 
-The next data release picks the changes up. To install the menu, paste `sheet/Code.gs` into Extensions > Apps Script and reload the Sheet.
+The next data release picks the changes up. To install the menu, open Extensions > Apps Script from the Sheet, add `sheet/Code.gs` as a new script file, save and reload the Sheet. If another file in that project already has an `onOpen` or `onEdit` function, merge them, because only one of each will run.
 
 ## Tech stack
 
