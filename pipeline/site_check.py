@@ -40,6 +40,9 @@ RECHECK_HOURS = 20
 OK, REDIRECT, DEAD, GONE, PARKED, CERT, SERVER, SILENT, UNVERIFIED, UNRELATED = (
     "working", "redirected", "dead", "page gone", "parked", "certificate problem",
     "server error", "no answer", "could not verify", "unrelated content")
+# Sites that open in a browser have answered this checker with 502 and 520, and
+# 503 only means busy, so none of these show that a site is gone.
+MAYBE_REFUSED = {502, 503, 520}
 FAILING = {DEAD, GONE, SERVER, SILENT}
 
 PARKING_HOSTS = ("hugedomains.com", "sedo.com", "sedoparking.com", "dan.com", "afternic.com",
@@ -147,7 +150,8 @@ def classify(row, get=fetch):
             return CERT, cause.verify_message or "certificate not valid", url
         # Large, live sites hang up on automated visitors at this stage, so a
         # dropped connection says nothing about whether the site exists.
-        if isinstance(cause, (ssl.SSLError, ConnectionResetError, http.client.RemoteDisconnected)):
+        if isinstance(cause, (ssl.SSLError, ConnectionResetError, http.client.RemoteDisconnected,
+                              http.client.IncompleteRead)):
             return UNVERIFIED, f"dropped the connection ({type(cause).__name__})", url
         if isinstance(cause, socket.gaierror):
             return DEAD, "the domain does not exist or has no address", url
@@ -165,6 +169,8 @@ def classify(row, get=fetch):
         return UNVERIFIED, f"refused an automated visit ({status})", final
     if status in (404, 410):
         return GONE, f"page not found ({status})", final
+    if status in MAYBE_REFUSED:
+        return UNVERIFIED, f"server error ({status}), possibly refusing automated visits", final
     if status >= 500:
         return SERVER, f"server error ({status})", final
     if status >= 400:
@@ -201,7 +207,7 @@ def check_all(rows, get=fetch, workers=WORKERS):
             lock = locks.setdefault(host, threading.Lock())
         with lock:
             result = classify(group[0], get)
-            if result[0] in (SILENT, SERVER):  # one quick retry for a blip
+            if result[0] in (SILENT, SERVER) or "server error" in result[1]:  # one quick retry for a blip
                 time.sleep(2)
                 result = classify(group[0], get)
         return {row["ID"]: result for row in group}
