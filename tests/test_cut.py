@@ -83,7 +83,23 @@ class Validation(unittest.TestCase):
 
     def test_row_drop(self):
         self.assertStops("rows fell", many(94), previous=many(100))
-        self.assertEqual(self.errors(many(95), many(100)), [])
+
+    def test_ids_are_never_dropped(self):
+        self.assertStops("is gone", many(99), previous=many(100))
+
+    def test_ids_are_never_reused(self):
+        old = [row(Name="Apple Hill", Town_City="Hereford")]
+        self.assertStops("belonged to Apple Hill", [row(Name="Zebra Works", Town_City="Tokyo")], previous=old)
+        for fine in (row(Name="Zebra Works", Town_City="Hereford"),
+                     row(Name="Apple Hill Cider", Town_City="Tokyo"),
+                     row(Name="Zebra Works", Town_City="Tokyo", Alternate_Name="Apple Hill")):
+            self.assertEqual(self.errors([fine], old), [])
+
+    def test_duplicates_name_the_record_kept(self):
+        kept, copy = row(), row(ID="2", Status="Duplicate", Affiliation="1")
+        self.assertEqual(cut.validate(COLUMNS, [kept, copy]), ([], []))
+        self.assertIn("record kept", cut.validate(COLUMNS, [kept, {**copy, "Affiliation": ""}])[1][0])
+        self.assertStops("itself a Duplicate", [kept, copy, row(ID="3", Status="Duplicate", Affiliation="2")])
 
     def test_active_drop(self):
         rows = many(90) + [row(ID=str(i), Status="Inactive") for i in range(91, 101)]

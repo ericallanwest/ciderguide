@@ -30,7 +30,6 @@ LINK_FIELDS = [
     ("untappd", "Untappd", "untappd.com"),
     ("yelp", "Yelp", "yelp.com"),
     ("tripadvisor", "TripAdvisor", "tripadvisor"),
-    ("glintcap", "GLINTCAP", "ciderguide.com"),
     ("shopciders", "ShopCiders", "shopciders.com"),
 ]
 
