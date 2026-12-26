@@ -1,8 +1,10 @@
 /**
  * World Cider Map Sheet script.
  *
- * Install once: in the Sheet, Extensions > Apps Script, paste this over
- * whatever is there, save, then reload the Sheet.
+ * Install once: in the Sheet, Extensions > Apps Script, add a new script
+ * file, paste this in, save, then reload the Sheet. If another file in the
+ * project already has an onOpen or onEdit function, merge them: only one of
+ * each will run.
  *
  * - Editing a Notes cell in Staging stamps Notes_Updated on that row.
  * - The "Cider Map" menu applies the findings you accepted in the Review tab.

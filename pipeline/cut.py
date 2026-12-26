@@ -29,7 +29,12 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 MAX_DROP = 0.05
 SHEET_ERROR = re.compile(r"^#(REF!|N/A|VALUE!|NAME\?|ERROR!|DIV/0!|NUM!|NULL!)")
 API_KEY = re.compile(r"AIza[0-9A-Za-z_-]{30,}")
-GARBLED = re.compile("\u00c3[\u0080-\u00bf]|\u00e2\u20ac")
+# The lone \u00c3 is an "\u00e0" whose second byte was turned into a space.
+GARBLED = re.compile("\u00c3[\u0080-\u00bf]|\u00c3(?= )|\u00e2\u20ac")
+LICENSE = (
+    "Data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), "
+    "except coordinates marked `google` in `Coord_Source`."
+)
 
 
 def fetch(source):
@@ -144,7 +149,7 @@ def summarise(rows, previous):
     countries = len({r["Country"] for r in rows if r["Status"] == "Active" and r["Country"]})
     out = [f"**{active:,} active producers in {countries} countries** ({len(rows):,} records in all)."]
     if not previous:
-        return "\n".join(out + ["", "First release cut by the pipeline."]) + "\n"
+        return "\n".join(out + ["", "First release cut by the pipeline.", "", LICENSE]) + "\n"
 
     new, old = {r["ID"]: r for r in rows}, {r["ID"]: r for r in previous}
     added = [new[i] for i in new if i not in old]
@@ -167,7 +172,7 @@ def summarise(rows, previous):
             out += [f"- {i}" for i in items[:100]]
             if len(items) > 100:
                 out.append(f"- and {len(items) - 100:,} more")
-    return "\n".join(out) + "\n"
+    return "\n".join(out + ["", LICENSE]) + "\n"
 
 
 def _label(row):
